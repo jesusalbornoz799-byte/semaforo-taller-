@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Semáforo de Estado en Vivo</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --verde: #22c55e;
+      --amarillo: #f59e0b;
+      --rojo: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      transition: background-color 0.35s ease;
+    }
+
+    body.libre { background-color: #052e16; }
+    body.medio { background-color: #451a03; }
+    body.ocupado { background-color: #450a0a; }
+
+    .tarjeta {
+      width: 100%;
+      max-width: 390px;
+      background-color: rgba(17, 24, 39, 0.92);
+      border: 2px solid var(--border);
+      border-radius: 28px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .sync-badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .circulo-estado {
+      width: 145px;
+      height: 145px;
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      border: 6px solid rgba(255, 255, 255, 0.15);
+      background-color: var(--verde);
+      box-shadow: 0 0 40px rgba(34, 197, 94, 0.6);
+      transition: all 0.25s ease;
+    }
+
+    body.libre .circulo-estado {
+      background-color: var(--verde);
+      box-shadow: 0 0 45px rgba(34, 197, 94, 0.75);
+    }
+
+    body.medio .circulo-estado {
+      background-color: var(--amarillo);
+      box-shadow: 0 0 45px rgba(245, 158, 11, 0.75);
+    }
+
+    body.ocupado .circulo-estado {
+      background-color: var(--rojo);
+      box-shadow: 0 0 45px rgba(239, 68, 68, 0.75);
+    }
+
+    h1 {
+      font-size: 2.1rem;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .nota-actual {
+      color: #cbd5e1;
+      font-size: 1rem;
+      min-height: 24px;
+      margin-bottom: 10px;
+    }
+
+    .hora-actualizacion {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+
+    .controles {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .oculto {
+      display: none !important;
+    }
+
+    .btn-estado {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #0b1120;
+      cursor: pointer;
+    }
+
+    .btn-estado:active {
+      transform: scale(0.98);
+    }
+
+    .btn-verde { background-color: var(--verde); }
+    .btn-amarillo { background-color: var(--amarillo); }
+    .btn-rojo { background-color: var(--rojo); color: #ffffff; }
+
+    .nota-input {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      flex: 1;
+      background-color: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .btn-guardar {
+      background-color: #38bdf8;
+      color: #0b1120;
+      border: none;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-modo {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body class="libre">
+
+  <div class="tarjeta">
+    <div class="sync-badge" id="estado-sync">● Conectando...</div>
+    <div class="circulo-estado"></div>
+    <h1 id="texto-estado">Libre</h1>
+    <p class="nota-actual" id="nota-actual">Sin nota</p>
+    <p class="hora-actualizacion" id="hora-cambio">Actualizado: --:--</p>
+
+    <div class="controles" id="panel-controles">
+      <button class="btn-estado btn-verde" onclick="cambiarEstado('libre', 'Libre')">🟢 Libre</button>
+      <button class="btn-estado btn-amarillo" onclick="cambiarEstado('medio', 'Medio liberado')">🟡 Medio liberado</button>
+      <button class="btn-estado btn-rojo" onclick="cambiarEstado('ocupado', 'Ocupado')">🔴 Ocupado</button>
+
+      <div class="nota-input">
+        <input type="text" id="input-nota" placeholder="Ej: En el taller / Ya vengo">
+        <button class="btn-guardar" onclick="guardarNota()">OK</button>
+      </div>
+    </div>
+
+    <button class="btn-modo" id="btn-modo" onclick="toggleControles()">Solo pantalla (modo celu)</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // ========================================================
+    // PEGA AQUÍ TU BLOQUE firebaseConfig DE FIREBASE
+    // ========================================================
+    const firebaseConfig = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROYECTO.firebaseapp.com",
+      projectId: "TU_PROYECTO",
+      storageBucket: "TU_PROYECTO.appspot.com",
+      messagingSenderId: "TU_MESSAGING_ID",
+      appId: "TU_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const estadoRef = doc(db, "semaforo", "actual");
+
+    let estadoActual = {
+      clave: "libre",
+      texto: "Libre",
+      nota: "",
+      hora: "--:--"
+    };
+
+    function aplicarVista(data) {
+      estadoActual = { ...estadoActual, ...data };
+      document.body.className = estadoActual.clave;
+      document.getElementById("texto-estado").textContent = estadoActual.texto;
+      document.getElementById("nota-actual").textContent = estadoActual.nota || "Sin nota";
+      document.getElementById("hora-cambio").textContent = "Actualizado: " + (estadoActual.hora || "--:--");
+    }
+
+    onSnapshot(estadoRef, (snap) => {
+      document.getElementById("estado-sync").textContent = "● En vivo";
+      if (snap.exists()) {
+        aplicarVista(snap.data());
+      } else {
+        setDoc(estadoRef, estadoActual);
+      }
+    }, (error) => {
+      document.getElementById("estado-sync").textContent = "● Revisar claves Firebase";
+      console.error(error);
+    });
+
+    window.cambiarEstado = async (clave, texto) => {
+      const hora = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+      const nuevo = { ...estadoActual, clave, texto, hora };
+      aplicarVista(nuevo);
+      await setDoc(estadoRef, nuevo);
+    };
+
+    window.guardarNota = async () => {
+      const nota = document.getElementById("input-nota").value.trim();
+      const hora = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+      const nuevo = { ...estadoActual, nota, hora };
+      aplicarVista(nuevo);
+      document.getElementById("input-nota").value = "";
+      await setDoc(estadoRef, nuevo);
+    };
+
+    window.toggleControles = () => {
+      const panel = document.getElementById("panel-controles");
+      const btn = document.getElementById("btn-modo");
+      const oculto = panel.classList.toggle("oculto");
+      btn.textContent = oculto ? "Mostrar botones" : "Solo pantalla (modo celu)";
+    };
+  </script>
+</body>
+</html>
