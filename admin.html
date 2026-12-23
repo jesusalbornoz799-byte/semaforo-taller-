@@ -28,7 +28,7 @@
     }
     .card {
       width: 100%;
-      max-width: 440px;
+      max-width: 450px;
       background: var(--panel);
       border: 1px solid var(--borde);
       border-radius: 20px;
@@ -44,6 +44,30 @@
       border-radius: 999px;
       border: 1px solid var(--borde);
       background: #0f172a;
+    }
+    .alerta-cambio {
+      display: none;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid #475569;
+      background: #0f172a;
+    }
+    .alerta-cambio.visible { display: grid; }
+    .alerta-texto { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .fila-rapida {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .btn-rapido {
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #090d16;
+      cursor: pointer;
     }
     .luz {
       width: 100px;
@@ -88,6 +112,16 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .btn-notif {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid var(--borde);
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .link-visor {
       color: #93c5fd;
       font-size: 13px;
@@ -99,15 +133,25 @@
 <body>
   <main class="card">
     <div id="badge" class="badge">● Conectando...</div>
+
+    <section id="alertaCambio" class="alerta-cambio" aria-live="polite">
+      <div id="alertaTexto" class="alerta-texto">Nuevo aviso desde el celular</div>
+      <div class="fila-rapida">
+        <button class="btn-rapido verde" data-estado="LIBRE" type="button">Verde</button>
+        <button class="btn-rapido amarillo" data-estado="MEDIO LIBERADO" type="button">Amarillo</button>
+        <button class="btn-rapido rojo" data-estado="OCUPADO" type="button">Rojo</button>
+      </div>
+    </section>
+
     <div id="luz" class="luz"></div>
     <div id="estadoTexto" class="estado-titulo">CARGANDO</div>
     <div id="notaTexto" class="nota-texto">Sin comanda</div>
     <div id="horaTexto" class="hora">--:--</div>
 
     <div class="controles">
-      <button class="btn-estado verde" data-estado="LIBRE" type="button">Libre</button>
-      <button class="btn-estado amarillo" data-estado="MEDIO LIBERADO" type="button">Medio liberado</button>
-      <button class="btn-estado rojo" data-estado="OCUPADO" type="button">Ocupado</button>
+      <button class="btn-estado verde" data-estado="LIBRE" type="button">Libre (Verde)</button>
+      <button class="btn-estado amarillo" data-estado="MEDIO LIBERADO" type="button">Medio liberado (Amarillo)</button>
+      <button class="btn-estado rojo" data-estado="OCUPADO" type="button">Ocupado (Rojo)</button>
 
       <div class="fila-nota">
         <input id="inputNota" type="text" placeholder="Escribí comanda o nota..." />
@@ -115,6 +159,7 @@
       </div>
     </div>
 
+    <button id="btnActivarNotif" class="btn-notif" type="button">Activar notificaciones en PC</button>
     <a class="link-visor" href="./index.html">Ver pantalla del visor (index.html)</a>
   </main>
 
@@ -134,21 +179,65 @@
     };
 
     const badge = document.getElementById("badge");
+    const alertaCambio = document.getElementById("alertaCambio");
+    const alertaTexto = document.getElementById("alertaTexto");
     const luz = document.getElementById("luz");
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
     const horaTexto = document.getElementById("horaTexto");
     const inputNota = document.getElementById("inputNota");
     const btnGuardarNota = document.getElementById("btnGuardarNota");
+    const btnActivarNotif = document.getElementById("btnActivarNotif");
 
     let estadoActual = "OCUPADO";
     let notaActual = "";
+    let primeraCarga = true;
+    let guardandoPropio = false;
 
     const colores = {
       "LIBRE": { hex: "#22c55e", fondo: "#072615" },
       "MEDIO LIBERADO": { hex: "#f59e0b", fondo: "#291a04" },
       "OCUPADO": { hex: "#ef4444", fondo: "#2b0909" }
     };
+
+    function actualizarBotonNotif() {
+      if (!("Notification" in window)) {
+        btnActivarNotif.textContent = "Notificaciones no soportadas acá";
+        return;
+      }
+      if (Notification.permission === "granted") {
+        btnActivarNotif.textContent = "Notificaciones en PC activadas ✓";
+      } else if (Notification.permission === "denied") {
+        btnActivarNotif.textContent = "Permiso bloqueado en el navegador";
+      } else {
+        btnActivarNotif.textContent = "Activar notificaciones en PC";
+      }
+    }
+
+    btnActivarNotif.addEventListener("click", async () => {
+      if (!("Notification" in window)) return;
+      await Notification.requestPermission();
+      actualizarBotonNotif();
+    });
+
+    actualizarBotonNotif();
+
+    function dispararAviso(nuevoEstado, nota) {
+      const detalleNota = nota.trim() ? ` — Comanda: ${nota.trim()}` : "";
+      alertaTexto.textContent = `Aviso: estado en ${nuevoEstado}${detalleNota}`;
+      alertaCambio.classList.add("visible");
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        const notif = new Notification("Semáforo de Taller", {
+          body: `Estado actual: ${nuevoEstado}${detalleNota}`,
+          tag: "semaforo-estado"
+        });
+        notif.onclick = () => {
+          window.focus();
+          notif.close();
+        };
+      }
+    }
 
     function pintarUI(data) {
       estadoActual = data.estado || "OCUPADO";
@@ -174,14 +263,22 @@
       async function guardar(nuevoEstado, nuevaNota) {
         const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         badge.textContent = "● Guardando...";
-        await setDoc(refDoc, {
-          estado: nuevoEstado,
-          nota: nuevaNota,
-          hora
-        }, { merge: true });
+        guardandoPropio = true;
+        try {
+          await setDoc(refDoc, {
+            estado: nuevoEstado,
+            nota: nuevaNota,
+            hora
+          }, { merge: true });
+          alertaCambio.classList.remove("visible");
+        } finally {
+          setTimeout(() => {
+            guardandoPropio = false;
+          }, 300);
+        }
       }
 
-      document.querySelectorAll(".btn-estado").forEach((btn) => {
+      document.querySelectorAll(".btn-estado, .btn-rapido").forEach((btn) => {
         btn.addEventListener("click", () => {
           guardar(btn.dataset.estado, notaActual).catch((err) => {
             badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
@@ -212,9 +309,23 @@
         (snap) => {
           badge.textContent = "● En vivo";
           if (snap.exists()) {
-            pintarUI(snap.data());
+            const data = snap.data();
+            const estadoAnterior = estadoActual;
+            const notaAnterior = notaActual;
+            pintarUI(data);
+
+            const cambioExterno =
+              !primeraCarga &&
+              !guardandoPropio &&
+              (data.estado !== estadoAnterior || (data.nota || "") !== notaAnterior);
+
+            if (cambioExterno) {
+              dispararAviso(data.estado || "OCUPADO", data.nota || "");
+            }
+            primeraCarga = false;
           } else {
-            guardar("OCUPADO", "").catch(() => {});
+            pintarUI({ estado: "OCUPADO", nota: "", hora: "" });
+            primeraCarga = false;
           }
         },
         (err) => {
