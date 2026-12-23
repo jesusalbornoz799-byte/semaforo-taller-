@@ -45,30 +45,17 @@
       border: 1px solid var(--borde);
       background: #0f172a;
     }
-    .alerta-cambio {
+    .aviso-pc {
       display: none;
-      gap: 10px;
+      gap: 8px;
       padding: 12px;
       border-radius: 14px;
       border: 1px solid #475569;
       background: #0f172a;
     }
-    .alerta-cambio.visible { display: grid; }
-    .alerta-texto { font-size: 14px; font-weight: 700; color: #f8fafc; }
-    .fila-rapida {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-    .btn-rapido {
-      border: 0;
-      border-radius: 10px;
-      padding: 9px 6px;
-      font-size: 13px;
-      font-weight: 800;
-      color: #090d16;
-      cursor: pointer;
-    }
+    .aviso-pc.visible { display: grid; }
+    .aviso-titulo { font-size: 15px; font-weight: 800; color: #f8fafc; }
+    .aviso-sub { font-size: 13px; color: #cbd5e1; }
     .luz {
       width: 100px;
       height: 100px;
@@ -134,13 +121,9 @@
   <main class="card">
     <div id="badge" class="badge">● Conectando...</div>
 
-    <section id="alertaCambio" class="alerta-cambio" aria-live="polite">
-      <div id="alertaTexto" class="alerta-texto">Nuevo aviso desde el celular</div>
-      <div class="fila-rapida">
-        <button class="btn-rapido verde" data-estado="LIBRE" type="button">Verde</button>
-        <button class="btn-rapido amarillo" data-estado="MEDIO LIBERADO" type="button">Amarillo</button>
-        <button class="btn-rapido rojo" data-estado="OCUPADO" type="button">Rojo</button>
-      </div>
+    <section id="avisoPc" class="aviso-pc" aria-live="polite">
+      <div class="aviso-titulo">Pregunta activa en el celular: ¿Estás disponible ahora?</div>
+      <div id="avisoDetalle" class="aviso-sub">Respondé eligiendo Verde, Amarillo o Rojo.</div>
     </section>
 
     <div id="luz" class="luz"></div>
@@ -179,8 +162,8 @@
     };
 
     const badge = document.getElementById("badge");
-    const alertaCambio = document.getElementById("alertaCambio");
-    const alertaTexto = document.getElementById("alertaTexto");
+    const avisoPc = document.getElementById("avisoPc");
+    const avisoDetalle = document.getElementById("avisoDetalle");
     const luz = document.getElementById("luz");
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
@@ -222,15 +205,15 @@
 
     actualizarBotonNotif();
 
-    function dispararAviso(nuevoEstado, nota) {
-      const detalleNota = nota.trim() ? ` — Comanda: ${nota.trim()}` : "";
-      alertaTexto.textContent = `Aviso: estado en ${nuevoEstado}${detalleNota}`;
-      alertaCambio.classList.add("visible");
+    function notificarEnPc(estado, nota) {
+      const detalle = nota.trim() ? `Estado: ${estado} — Comanda: ${nota.trim()}` : `Estado actual: ${estado}`;
+      avisoDetalle.textContent = detalle;
+      avisoPc.classList.add("visible");
 
       if ("Notification" in window && Notification.permission === "granted") {
         const notif = new Notification("Semáforo de Taller", {
-          body: `Estado actual: ${nuevoEstado}${detalleNota}`,
-          tag: "semaforo-estado"
+          body: `¿Estás disponible ahora? (${detalle})`,
+          tag: "semaforo-pc"
         });
         notif.onclick = () => {
           window.focus();
@@ -270,7 +253,7 @@
             nota: nuevaNota,
             hora
           }, { merge: true });
-          alertaCambio.classList.remove("visible");
+          avisoPc.classList.remove("visible");
         } finally {
           setTimeout(() => {
             guardandoPropio = false;
@@ -278,7 +261,7 @@
         }
       }
 
-      document.querySelectorAll(".btn-estado, .btn-rapido").forEach((btn) => {
+      document.querySelectorAll(".btn-estado").forEach((btn) => {
         btn.addEventListener("click", () => {
           guardar(btn.dataset.estado, notaActual).catch((err) => {
             badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
@@ -320,7 +303,7 @@
               (data.estado !== estadoAnterior || (data.nota || "") !== notaAnterior);
 
             if (cambioExterno) {
-              dispararAviso(data.estado || "OCUPADO", data.nota || "");
+              notificarEnPc(data.estado || "OCUPADO", data.nota || "");
             }
             primeraCarga = false;
           } else {
