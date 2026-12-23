@@ -45,17 +45,17 @@
       border: 1px solid var(--borde);
       background: #0f172a;
     }
-    .aviso-pc {
+    .aviso-pregunta {
       display: none;
-      gap: 8px;
+      gap: 6px;
       padding: 12px;
       border-radius: 14px;
-      border: 1px solid #475569;
-      background: #0f172a;
+      border: 1px solid #f59e0b;
+      background: #291a04;
     }
-    .aviso-pc.visible { display: grid; }
-    .aviso-titulo { font-size: 15px; font-weight: 800; color: #f8fafc; }
-    .aviso-sub { font-size: 13px; color: #cbd5e1; }
+    .aviso-pregunta.visible { display: grid; }
+    .aviso-titulo { font-size: 16px; font-weight: 800; color: #fde68a; }
+    .aviso-sub { font-size: 13px; color: #f8fafc; }
     .luz {
       width: 100px;
       height: 100px;
@@ -121,9 +121,9 @@
   <main class="card">
     <div id="badge" class="badge">● Conectando...</div>
 
-    <section id="avisoPc" class="aviso-pc" aria-live="polite">
-      <div class="aviso-titulo">Pregunta activa en el celular: ¿Estás disponible ahora?</div>
-      <div id="avisoDetalle" class="aviso-sub">Respondé eligiendo Verde, Amarillo o Rojo.</div>
+    <section id="avisoPregunta" class="aviso-pregunta" aria-live="polite">
+      <div class="aviso-titulo">Pregunta desde el celular: ¿Estás ocupado?</div>
+      <div id="detallePregunta" class="aviso-sub">Elegí Libre, Medio liberado u Ocupado para responder.</div>
     </section>
 
     <div id="luz" class="luz"></div>
@@ -162,8 +162,8 @@
     };
 
     const badge = document.getElementById("badge");
-    const avisoPc = document.getElementById("avisoPc");
-    const avisoDetalle = document.getElementById("avisoDetalle");
+    const avisoPregunta = document.getElementById("avisoPregunta");
+    const detallePregunta = document.getElementById("detallePregunta");
     const luz = document.getElementById("luz");
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
@@ -174,8 +174,7 @@
 
     let estadoActual = "OCUPADO";
     let notaActual = "";
-    let primeraCarga = true;
-    let guardandoPropio = false;
+    let preguntaPrevia = false;
 
     const colores = {
       "LIBRE": { hex: "#22c55e", fondo: "#072615" },
@@ -205,15 +204,16 @@
 
     actualizarBotonNotif();
 
-    function notificarEnPc(estado, nota) {
-      const detalle = nota.trim() ? `Estado: ${estado} — Comanda: ${nota.trim()}` : `Estado actual: ${estado}`;
-      avisoDetalle.textContent = detalle;
-      avisoPc.classList.add("visible");
+    function notificarPreguntaEnPc(horaPregunta) {
+      detallePregunta.textContent = horaPregunta
+        ? `Preguntaron a las ${horaPregunta}. Tocá un botón para responder.`
+        : "Tocá un botón para responder.";
+      avisoPregunta.classList.add("visible");
 
       if ("Notification" in window && Notification.permission === "granted") {
         const notif = new Notification("Semáforo de Taller", {
-          body: `¿Estás disponible ahora? (${detalle})`,
-          tag: "semaforo-pc"
+          body: "¿Estás ocupado? Respondé desde el panel de control.",
+          tag: "semaforo-pregunta-ocupado"
         });
         notif.onclick = () => {
           window.focus();
@@ -233,6 +233,15 @@
       luz.style.boxShadow = `0 0 28px ${tema.hex}`;
       document.body.style.background = tema.fondo;
       horaTexto.textContent = data.hora ? `Actualizado: ${data.hora}` : "--:--";
+
+      if (data.preguntaOcupado) {
+        detallePregunta.textContent = data.horaPregunta
+          ? `Preguntaron a las ${data.horaPregunta}. Tocá un botón para responder.`
+          : "Tocá un botón para responder.";
+        avisoPregunta.classList.add("visible");
+      } else {
+        avisoPregunta.classList.remove("visible");
+      }
     }
 
     if (Object.values(firebaseConfig).some((v) => !v || String(v).startsWith("TU_"))) {
@@ -243,27 +252,23 @@
       const db = getFirestore(app);
       const refDoc = doc(db, "semaforo", "actual");
 
-      async function guardar(nuevoEstado, nuevaNota) {
+      async function guardar(nuevoEstado, nuevaNota, limpiarPregunta = false) {
         const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         badge.textContent = "● Guardando...";
-        guardandoPropio = true;
-        try {
-          await setDoc(refDoc, {
-            estado: nuevoEstado,
-            nota: nuevaNota,
-            hora
-          }, { merge: true });
-          avisoPc.classList.remove("visible");
-        } finally {
-          setTimeout(() => {
-            guardandoPropio = false;
-          }, 300);
+        const payload = {
+          estado: nuevoEstado,
+          nota: nuevaNota,
+          hora
+        };
+        if (limpiarPregunta) {
+          payload.preguntaOcupado = false;
         }
+        await setDoc(refDoc, payload, { merge: true });
       }
 
       document.querySelectorAll(".btn-estado").forEach((btn) => {
         btn.addEventListener("click", () => {
-          guardar(btn.dataset.estado, notaActual).catch((err) => {
+          guardar(btn.dataset.estado, notaActual, true).catch((err) => {
             badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
             console.error(err);
           });
@@ -272,7 +277,7 @@
 
       function enviarComanda() {
         const texto = inputNota.value.trim();
-        guardar(estadoActual, texto)
+        guardar(estadoActual, texto, false)
           .then(() => {
             inputNota.value = "";
           })
@@ -293,22 +298,16 @@
           badge.textContent = "● En vivo";
           if (snap.exists()) {
             const data = snap.data();
-            const estadoAnterior = estadoActual;
-            const notaAnterior = notaActual;
+            const hayPreguntaAhora = Boolean(data.preguntaOcupado);
             pintarUI(data);
 
-            const cambioExterno =
-              !primeraCarga &&
-              !guardandoPropio &&
-              (data.estado !== estadoAnterior || (data.nota || "") !== notaAnterior);
-
-            if (cambioExterno) {
-              notificarEnPc(data.estado || "OCUPADO", data.nota || "");
+            if (hayPreguntaAhora && !preguntaPrevia) {
+              notificarPreguntaEnPc(data.horaPregunta || "");
             }
-            primeraCarga = false;
+            preguntaPrevia = hayPreguntaAhora;
           } else {
-            pintarUI({ estado: "OCUPADO", nota: "", hora: "" });
-            primeraCarga = false;
+            pintarUI({ estado: "OCUPADO", nota: "", hora: "", preguntaOcupado: false });
+            preguntaPrevia = false;
           }
         },
         (err) => {
