@@ -23,16 +23,56 @@
       padding: 16px;
       transition: background 0.25s ease;
     }
+    body.alto-contraste {
+      --bg: #000000;
+      --panel: #000000;
+      --borde: #ffffff;
+      --texto: #ffffff;
+    }
+    body.alto-contraste .card {
+      border-width: 2px;
+    }
+    body.alto-contraste .nota-texto,
+    body.alto-contraste .hora,
+    body.alto-contraste .estado-pregunta,
+    body.alto-contraste .estado-pantalla,
+    body.alto-contraste .reloj-fecha {
+      color: #ffffff;
+    }
     .card {
       width: 100%;
       max-width: 440px;
       background: var(--panel);
       border: 1px solid var(--borde);
       border-radius: 22px;
-      padding: 28px 22px;
+      padding: 26px 22px;
       display: grid;
-      gap: 16px;
+      gap: 14px;
       text-align: center;
+      transition: box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+    .card.destello {
+      box-shadow: 0 0 0 4px #38bdf8, 0 0 32px rgba(56, 189, 248, 0.45);
+      border-color: #38bdf8;
+    }
+    .reloj-box {
+      display: grid;
+      gap: 2px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--borde);
+      background: #0f172a;
+    }
+    .reloj-hora {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+    }
+    .reloj-fecha {
+      font-size: 12px;
+      color: #cbd5e1;
+      text-transform: capitalize;
     }
     .badge {
       justify-self: center;
@@ -42,10 +82,21 @@
       border: 1px solid var(--borde);
       background: #0f172a;
     }
+    .aviso-respuesta {
+      display: none;
+      font-size: 13px;
+      font-weight: 700;
+      color: #090d16;
+      background: #38bdf8;
+      padding: 6px 12px;
+      border-radius: 999px;
+      justify-self: center;
+    }
+    .aviso-respuesta.visible { display: inline-block; }
     .luz {
-      width: 140px;
-      height: 140px;
-      margin: 6px auto;
+      width: 136px;
+      height: 136px;
+      margin: 4px auto;
       border-radius: 50%;
       background: #475569;
       transition: 0.2s;
@@ -70,15 +121,16 @@
     }
     .fila-util {
       display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
-      padding-top: 4px;
+      padding-top: 2px;
     }
     .btn-secundario {
       background: #1e293b;
       color: #f8fafc;
       border: 1px solid var(--borde);
       border-radius: 10px;
-      padding: 9px 12px;
+      padding: 9px 10px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -90,8 +142,15 @@
   </style>
 </head>
 <body>
-  <main class="card">
+  <main id="card" class="card">
+    <div class="reloj-box">
+      <div id="relojHora" class="reloj-hora">--:--:--</div>
+      <div id="relojFecha" class="reloj-fecha">--</div>
+    </div>
+
     <div id="badge" class="badge">● Conectando...</div>
+    <div id="avisoRespuesta" class="aviso-respuesta">¡Estado actualizado!</div>
+
     <div id="luz" class="luz"></div>
     <div id="estadoTexto" class="estado-titulo">CARGANDO</div>
     <div id="notaTexto" class="nota-texto">Sin comanda</div>
@@ -106,8 +165,11 @@
       <button id="btnPantallaCompleta" class="btn-secundario" type="button">
         Pantalla completa
       </button>
-      <div id="estadoPantalla" class="estado-pantalla">Pantalla: modo automático</div>
+      <button id="btnContraste" class="btn-secundario" type="button">
+        Alto contraste: OFF
+      </button>
     </div>
+    <div id="estadoPantalla" class="estado-pantalla">Pantalla: modo automático</div>
   </main>
 
   <script type="module">
@@ -125,7 +187,11 @@
       measurementId: "G-PEKL5SCTWQ"
     };
 
+    const card = document.getElementById("card");
+    const relojHora = document.getElementById("relojHora");
+    const relojFecha = document.getElementById("relojFecha");
     const badge = document.getElementById("badge");
+    const avisoRespuesta = document.getElementById("avisoRespuesta");
     const luz = document.getElementById("luz");
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
@@ -133,11 +199,43 @@
     const btnPreguntarOcupado = document.getElementById("btnPreguntarOcupado");
     const textoPregunta = document.getElementById("textoPregunta");
     const btnPantallaCompleta = document.getElementById("btnPantallaCompleta");
+    const btnContraste = document.getElementById("btnContraste");
     const estadoPantalla = document.getElementById("estadoPantalla");
 
     let estadoActual = "OCUPADO";
     let notaActual = "";
+    let primeraCarga = true;
     let wakeLock = null;
+    let timerDestello = null;
+
+    function actualizarReloj() {
+      const ahora = new Date();
+      relojHora.textContent = ahora.toLocaleTimeString("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+      relojFecha.textContent = ahora.toLocaleDateString("es-AR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      });
+    }
+    actualizarReloj();
+    setInterval(actualizarReloj, 1000);
+
+    const contrasteGuardado = localStorage.getItem("semaforo_alto_contraste") === "1";
+    if (contrasteGuardado) {
+      document.body.classList.add("alto-contraste");
+      btnContraste.textContent = "Alto contraste: ON";
+    }
+
+    btnContraste.addEventListener("click", () => {
+      const activo = document.body.classList.toggle("alto-contraste");
+      localStorage.setItem("semaforo_alto_contraste", activo ? "1" : "0");
+      btnContraste.textContent = activo ? "Alto contraste: ON" : "Alto contraste: OFF";
+    });
 
     async function solicitarPantallaActiva() {
       if (!("wakeLock" in navigator) || document.visibilityState !== "visible") {
@@ -166,7 +264,7 @@
 
     function actualizarTextoFullscreen() {
       btnPantallaCompleta.textContent = document.fullscreenElement
-        ? "Salir de pantalla completa"
+        ? "Salir pantalla completa"
         : "Pantalla completa";
     }
 
@@ -193,7 +291,22 @@
       "OCUPADO": { hex: "#ef4444", fondo: "#2b0909" }
     };
 
+    function mostrarDestello(texto) {
+      avisoRespuesta.textContent = texto;
+      avisoRespuesta.classList.add("visible");
+      card.classList.add("destello");
+      clearTimeout(timerDestello);
+      timerDestello = setTimeout(() => {
+        avisoRespuesta.classList.remove("visible");
+        card.classList.remove("destello");
+      }, 4000);
+    }
+
     function pintarUI(data) {
+      const estadoAnterior = estadoActual;
+      const notaAnterior = notaActual;
+      const teniaPregunta = Boolean(textoPregunta.textContent);
+
       estadoActual = data.estado || "OCUPADO";
       notaActual = typeof data.nota === "string" ? data.nota : "";
       const tema = colores[estadoActual] || { hex: "#475569", fondo: "#0b1120" };
@@ -202,7 +315,11 @@
       notaTexto.textContent = notaActual.trim() ? notaActual : "Sin comanda";
       luz.style.background = tema.hex;
       luz.style.boxShadow = `0 0 32px ${tema.hex}`;
-      document.body.style.background = tema.fondo;
+      if (!document.body.classList.contains("alto-contraste")) {
+        document.body.style.background = tema.fondo;
+      } else {
+        document.body.style.background = "#000000";
+      }
       horaTexto.textContent = data.hora ? `Actualizado: ${data.hora}` : "--:--";
 
       if (data.preguntaOcupado) {
@@ -210,6 +327,15 @@
       } else {
         textoPregunta.textContent = "";
       }
+
+      if (!primeraCarga) {
+        if (teniaPregunta && !data.preguntaOcupado) {
+          mostrarDestello("¡Respondieron desde la PC!");
+        } else if (estadoActual !== estadoAnterior || notaActual !== notaAnterior) {
+          mostrarDestello("¡Estado actualizado!");
+        }
+      }
+      primeraCarga = false;
     }
 
     if (Object.values(firebaseConfig).some((v) => !v || String(v).startsWith("TU_"))) {
@@ -222,7 +348,11 @@
 
       btnPreguntarOcupado.addEventListener("click", async () => {
         solicitarPantallaActiva();
-        const horaPregunta = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const horaPregunta = new Date().toLocaleTimeString("es-AR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        });
         badge.textContent = "● Enviando pregunta...";
         try {
           await setDoc(refDoc, {
