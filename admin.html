@@ -28,14 +28,33 @@
     }
     .card {
       width: 100%;
-      max-width: 470px;
+      max-width: 480px;
       background: var(--panel);
       border: 1px solid var(--borde);
       border-radius: 20px;
       padding: 22px;
       display: grid;
-      gap: 14px;
+      gap: 13px;
       text-align: center;
+    }
+    .reloj-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--borde);
+      background: #0f172a;
+    }
+    .reloj-hora {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .reloj-fecha {
+      font-size: 12px;
+      color: #cbd5e1;
+      text-transform: capitalize;
     }
     .badge {
       justify-self: center;
@@ -68,17 +87,27 @@
       cursor: pointer;
     }
     .luz {
-      width: 100px;
-      height: 100px;
+      width: 94px;
+      height: 94px;
       margin: 2px auto;
       border-radius: 50%;
       background: #475569;
       transition: 0.2s;
     }
-    .estado-titulo { font-size: 26px; font-weight: 800; }
-    .nota-texto { font-size: 16px; color: #e2e8f0; min-height: 24px; word-break: break-word; }
-    .timer-texto { font-size: 13px; font-weight: 700; color: #fde68a; min-height: 18px; }
-    .hora { font-size: 12px; color: #94a3b8; }
+    .estado-titulo { font-size: 25px; font-weight: 800; }
+    .nota-texto { font-size: 16px; color: #e2e8f0; min-height: 22px; word-break: break-word; }
+    .timer-texto { font-size: 13px; font-weight: 700; color: #fde68a; min-height: 16px; }
+    .tiempos-resumen {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: #0f172a;
+      border: 1px solid var(--borde);
+      border-radius: 10px;
+      padding: 8px;
+    }
     .controles { display: grid; gap: 10px; }
     .btn-estado {
       border: 0;
@@ -140,12 +169,25 @@
       display: grid;
       gap: 6px;
     }
+    .historial-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
     .historial-titulo {
       font-size: 12px;
       font-weight: 700;
       color: #94a3b8;
       text-transform: uppercase;
       letter-spacing: 0.4px;
+    }
+    .btn-limpiar-hist {
+      background: transparent;
+      border: 0;
+      color: #94a3b8;
+      font-size: 11px;
+      cursor: pointer;
+      text-decoration: underline;
     }
     .historial-lista {
       margin: 0;
@@ -180,6 +222,11 @@
 </head>
 <body>
   <main class="card">
+    <div class="reloj-box">
+      <div id="relojHora" class="reloj-hora">--:--:--</div>
+      <div id="relojFecha" class="reloj-fecha">--</div>
+    </div>
+
     <div id="badge" class="badge">● Conectando...</div>
 
     <section id="avisoPregunta" class="aviso-pregunta" aria-live="polite">
@@ -192,7 +239,11 @@
     <div id="estadoTexto" class="estado-titulo">CARGANDO</div>
     <div id="notaTexto" class="nota-texto">Sin comanda</div>
     <div id="timerTexto" class="timer-texto"></div>
-    <div id="horaTexto" class="hora">--:--</div>
+
+    <div class="tiempos-resumen">
+      <div id="ultimaPreguntaTexto">Últ. pregunta: --:--</div>
+      <div id="ultimaRespuestaTexto">Últ. respuesta: --:--</div>
+    </div>
 
     <div class="controles">
       <button class="btn-estado verde" data-estado="LIBRE" type="button">Libre (Verde)</button>
@@ -211,6 +262,13 @@
         <button class="btn-rapida" data-nota="" type="button">Limpiar nota</button>
       </div>
 
+      <div class="grilla-2">
+        <button class="btn-rapida" data-combo-estado="OCUPADO" data-combo-nota="En reparación rápida" type="button">Ocupado + reparación</button>
+        <button class="btn-rapida" data-combo-estado="LIBRE" data-combo-nota="" type="button">Libre + limpiar nota</button>
+        <button class="btn-rapida" data-combo-estado="MEDIO LIBERADO" data-combo-nota="Vuelvo enseguida" type="button">Vuelvo enseguida</button>
+        <button class="btn-rapida" data-combo-estado="OCUPADO" data-combo-nota="Atendiendo arriba" type="button">Atendiendo arriba</button>
+      </div>
+
       <div class="grilla-3">
         <button class="btn-rapida" data-minutos="5" type="button">En 5 min</button>
         <button class="btn-rapida" data-minutos="10" type="button">En 10 min</button>
@@ -219,7 +277,10 @@
     </div>
 
     <section class="historial">
-      <div class="historial-titulo">Últimos movimientos</div>
+      <div class="historial-header">
+        <div class="historial-titulo">Últimos movimientos</div>
+        <button id="btnLimpiarHist" class="btn-limpiar-hist" type="button">Borrar</button>
+      </div>
       <ul id="listaHistorial" class="historial-lista">
         <li>Sin movimientos todavía</li>
       </ul>
@@ -248,6 +309,8 @@
       measurementId: "G-PEKL5SCTWQ"
     };
 
+    const relojHora = document.getElementById("relojHora");
+    const relojFecha = document.getElementById("relojFecha");
     const badge = document.getElementById("badge");
     const avisoPregunta = document.getElementById("avisoPregunta");
     const detallePregunta = document.getElementById("detallePregunta");
@@ -256,10 +319,12 @@
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
     const timerTexto = document.getElementById("timerTexto");
-    const horaTexto = document.getElementById("horaTexto");
+    const ultimaPreguntaTexto = document.getElementById("ultimaPreguntaTexto");
+    const ultimaRespuestaTexto = document.getElementById("ultimaRespuestaTexto");
     const inputNota = document.getElementById("inputNota");
     const btnGuardarNota = document.getElementById("btnGuardarNota");
     const listaHistorial = document.getElementById("listaHistorial");
+    const btnLimpiarHist = document.getElementById("btnLimpiarHist");
     const btnActivarNotif = document.getElementById("btnActivarNotif");
     const btnSonido = document.getElementById("btnSonido");
 
@@ -267,15 +332,62 @@
     let notaActual = "";
     let finAvisoMs = 0;
     let preguntaPrevia = false;
-    let sonidoActivo = true;
-    const historial = [];
 
-    function registrarHistorial(texto) {
-      const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      historial.unshift(`${hora} — ${texto}`);
-      if (historial.length > 5) historial.pop();
+    const sonidoGuardado = localStorage.getItem("semaforo_sonido");
+    let sonidoActivo = sonidoGuardado !== "0";
+    btnSonido.textContent = sonidoActivo ? "Sonido al preguntar: ON" : "Sonido al preguntar: OFF";
+
+    let historial = [];
+    try {
+      const guardado = JSON.parse(localStorage.getItem("semaforo_historial") || "[]");
+      if (Array.isArray(guardado)) historial = guardado.slice(0, 6);
+    } catch (_) {
+      historial = [];
+    }
+
+    function renderHistorial() {
+      if (!historial.length) {
+        listaHistorial.innerHTML = "<li>Sin movimientos todavía</li>";
+        return;
+      }
       listaHistorial.innerHTML = historial.map((item) => `<li>${item}</li>`).join("");
     }
+    renderHistorial();
+
+    function registrarHistorial(texto) {
+      const hora = new Date().toLocaleTimeString("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
+      historial.unshift(`${hora} — ${texto}`);
+      if (historial.length > 6) historial.pop();
+      localStorage.setItem("semaforo_historial", JSON.stringify(historial));
+      renderHistorial();
+    }
+
+    btnLimpiarHist.addEventListener("click", () => {
+      historial = [];
+      localStorage.removeItem("semaforo_historial");
+      renderHistorial();
+    });
+
+    function actualizarReloj() {
+      const ahora = new Date();
+      relojHora.textContent = ahora.toLocaleTimeString("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+      relojFecha.textContent = ahora.toLocaleDateString("es-AR", {
+        weekday: "short",
+        day: "numeric",
+        month: "short"
+      });
+    }
+    actualizarReloj();
+    setInterval(actualizarReloj, 1000);
 
     function reproducirTonoAviso() {
       if (!sonidoActivo) return;
@@ -300,6 +412,7 @@
 
     btnSonido.addEventListener("click", () => {
       sonidoActivo = !sonidoActivo;
+      localStorage.setItem("semaforo_sonido", sonidoActivo ? "1" : "0");
       btnSonido.textContent = sonidoActivo ? "Sonido al preguntar: ON" : "Sonido al preguntar: OFF";
       if (sonidoActivo) reproducirTonoAviso();
     });
@@ -378,7 +491,9 @@
       luz.style.background = tema.hex;
       luz.style.boxShadow = `0 0 28px ${tema.hex}`;
       document.body.style.background = tema.fondo;
-      horaTexto.textContent = data.hora ? `Actualizado: ${data.hora}` : "--:--";
+
+      ultimaPreguntaTexto.textContent = `Últ. pregunta: ${data.horaPregunta || "--:--"}`;
+      ultimaRespuestaTexto.textContent = `Últ. respuesta: ${data.hora || "--:--"}`;
 
       if (data.preguntaOcupado) {
         detallePregunta.textContent = data.horaPregunta
@@ -399,7 +514,11 @@
       const refDoc = doc(db, "semaforo", "actual");
 
       async function guardar(nuevoEstado, nuevaNota, limpiarPregunta = false) {
-        const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const hora = new Date().toLocaleTimeString("es-AR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        });
         badge.textContent = "● Guardando...";
         const payload = {
           estado: nuevoEstado,
@@ -438,6 +557,19 @@
           const nuevaNota = btn.dataset.nota;
           guardar(estadoActual, nuevaNota, false)
             .then(() => registrarHistorial(nuevaNota ? `Comanda: ${nuevaNota}` : "Comanda limpiada"))
+            .catch((err) => {
+              badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+              console.error(err);
+            });
+        });
+      });
+
+      document.querySelectorAll(".btn-rapida[data-combo-estado]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nuevoEstado = btn.dataset.comboEstado;
+          const nuevaNota = btn.dataset.comboNota;
+          guardar(nuevoEstado, nuevaNota, true)
+            .then(() => registrarHistorial(`${nuevoEstado}${nuevaNota ? " + " + nuevaNota : " (nota limpia)"}`))
             .catch((err) => {
               badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
               console.error(err);
