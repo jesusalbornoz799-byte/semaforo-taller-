@@ -99,6 +99,21 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .comandas-rapidas {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .btn-rapida {
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid var(--borde);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .btn-notif {
       background: #1e293b;
       color: #e2e8f0;
@@ -139,6 +154,13 @@
       <div class="fila-nota">
         <input id="inputNota" type="text" placeholder="Escribí comanda o nota..." />
         <button id="btnGuardarNota" class="btn-ok" type="button">OK</button>
+      </div>
+
+      <div class="comandas-rapidas">
+        <button class="btn-rapida" data-nota="Cliente esperando" type="button">Cliente esperando</button>
+        <button class="btn-rapida" data-nota="Terminando trabajo" type="button">Terminando trabajo</button>
+        <button class="btn-rapida" data-nota="Llamar al volver" type="button">Llamar al volver</button>
+        <button class="btn-rapida" data-nota="" type="button">Limpiar nota</button>
       </div>
     </div>
 
@@ -269,6 +291,15 @@
       document.querySelectorAll(".btn-estado").forEach((btn) => {
         btn.addEventListener("click", () => {
           guardar(btn.dataset.estado, notaActual, true).catch((err) => {
+            badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+            console.error(err);
+          });
+        });
+      });
+
+      document.querySelectorAll(".btn-rapida").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          guardar(estadoActual, btn.dataset.nota, false).catch((err) => {
             badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
             console.error(err);
           });
