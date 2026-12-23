@@ -28,7 +28,7 @@
     }
     .card {
       width: 100%;
-      max-width: 450px;
+      max-width: 470px;
       background: var(--panel);
       border: 1px solid var(--borde);
       border-radius: 20px;
@@ -47,7 +47,7 @@
     }
     .aviso-pregunta {
       display: none;
-      gap: 6px;
+      gap: 8px;
       padding: 12px;
       border-radius: 14px;
       border: 1px solid #f59e0b;
@@ -56,6 +56,17 @@
     .aviso-pregunta.visible { display: grid; }
     .aviso-titulo { font-size: 16px; font-weight: 800; color: #fde68a; }
     .aviso-sub { font-size: 13px; color: #f8fafc; }
+    .btn-cerrar-preg {
+      justify-self: center;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .luz {
       width: 100px;
       height: 100px;
@@ -66,6 +77,7 @@
     }
     .estado-titulo { font-size: 26px; font-weight: 800; }
     .nota-texto { font-size: 16px; color: #e2e8f0; min-height: 24px; word-break: break-word; }
+    .timer-texto { font-size: 13px; font-weight: 700; color: #fde68a; min-height: 18px; }
     .hora { font-size: 12px; color: #94a3b8; }
     .controles { display: grid; gap: 10px; }
     .btn-estado {
@@ -99,9 +111,14 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .comandas-rapidas {
+    .grilla-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .grilla-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
     .btn-rapida {
@@ -113,6 +130,35 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+    }
+    .historial {
+      text-align: left;
+      background: #0f172a;
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .historial-titulo {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .historial-lista {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: #e2e8f0;
+      display: grid;
+      gap: 4px;
+    }
+    .fila-ajustes {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
     }
     .btn-notif {
       background: #1e293b;
@@ -139,11 +185,13 @@
     <section id="avisoPregunta" class="aviso-pregunta" aria-live="polite">
       <div class="aviso-titulo">Pregunta desde el celular: ¿Estás ocupado?</div>
       <div id="detallePregunta" class="aviso-sub">Elegí Libre, Medio liberado u Ocupado para responder.</div>
+      <button id="btnCerrarPregunta" class="btn-cerrar-preg" type="button">Cerrar pregunta sin cambiar estado</button>
     </section>
 
     <div id="luz" class="luz"></div>
     <div id="estadoTexto" class="estado-titulo">CARGANDO</div>
     <div id="notaTexto" class="nota-texto">Sin comanda</div>
+    <div id="timerTexto" class="timer-texto"></div>
     <div id="horaTexto" class="hora">--:--</div>
 
     <div class="controles">
@@ -156,15 +204,32 @@
         <button id="btnGuardarNota" class="btn-ok" type="button">OK</button>
       </div>
 
-      <div class="comandas-rapidas">
+      <div class="grilla-2">
         <button class="btn-rapida" data-nota="Cliente esperando" type="button">Cliente esperando</button>
         <button class="btn-rapida" data-nota="Terminando trabajo" type="button">Terminando trabajo</button>
         <button class="btn-rapida" data-nota="Llamar al volver" type="button">Llamar al volver</button>
         <button class="btn-rapida" data-nota="" type="button">Limpiar nota</button>
       </div>
+
+      <div class="grilla-3">
+        <button class="btn-rapida" data-minutos="5" type="button">En 5 min</button>
+        <button class="btn-rapida" data-minutos="10" type="button">En 10 min</button>
+        <button class="btn-rapida" data-minutos="0" type="button">Quitar aviso</button>
+      </div>
     </div>
 
-    <button id="btnActivarNotif" class="btn-notif" type="button">Activar notificaciones en PC</button>
+    <section class="historial">
+      <div class="historial-titulo">Últimos movimientos</div>
+      <ul id="listaHistorial" class="historial-lista">
+        <li>Sin movimientos todavía</li>
+      </ul>
+    </section>
+
+    <div class="fila-ajustes">
+      <button id="btnActivarNotif" class="btn-notif" type="button">Activar notificaciones en PC</button>
+      <button id="btnSonido" class="btn-notif" type="button">Sonido al preguntar: ON</button>
+    </div>
+
     <a class="link-visor" href="./index.html">Ver pantalla del visor (index.html)</a>
   </main>
 
@@ -186,17 +251,74 @@
     const badge = document.getElementById("badge");
     const avisoPregunta = document.getElementById("avisoPregunta");
     const detallePregunta = document.getElementById("detallePregunta");
+    const btnCerrarPregunta = document.getElementById("btnCerrarPregunta");
     const luz = document.getElementById("luz");
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
+    const timerTexto = document.getElementById("timerTexto");
     const horaTexto = document.getElementById("horaTexto");
     const inputNota = document.getElementById("inputNota");
     const btnGuardarNota = document.getElementById("btnGuardarNota");
+    const listaHistorial = document.getElementById("listaHistorial");
     const btnActivarNotif = document.getElementById("btnActivarNotif");
+    const btnSonido = document.getElementById("btnSonido");
 
     let estadoActual = "OCUPADO";
     let notaActual = "";
+    let finAvisoMs = 0;
     let preguntaPrevia = false;
+    let sonidoActivo = true;
+    const historial = [];
+
+    function registrarHistorial(texto) {
+      const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      historial.unshift(`${hora} — ${texto}`);
+      if (historial.length > 5) historial.pop();
+      listaHistorial.innerHTML = historial.map((item) => `<li>${item}</li>`).join("");
+    }
+
+    function reproducirTonoAviso() {
+      if (!sonidoActivo) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (err) {
+        console.warn("No se pudo reproducir sonido:", err);
+      }
+    }
+
+    btnSonido.addEventListener("click", () => {
+      sonidoActivo = !sonidoActivo;
+      btnSonido.textContent = sonidoActivo ? "Sonido al preguntar: ON" : "Sonido al preguntar: OFF";
+      if (sonidoActivo) reproducirTonoAviso();
+    });
+
+    setInterval(() => {
+      if (!finAvisoMs) {
+        timerTexto.textContent = "";
+        return;
+      }
+      const restanteSeg = Math.max(0, Math.ceil((finAvisoMs - Date.now()) / 1000));
+      if (restanteSeg <= 0) {
+        finAvisoMs = 0;
+        timerTexto.textContent = "";
+      } else {
+        const min = Math.floor(restanteSeg / 60);
+        const seg = restanteSeg % 60;
+        timerTexto.textContent = `Aviso activo: ${min}:${String(seg).padStart(2, "0")}`;
+      }
+    }, 1000);
 
     const colores = {
       "LIBRE": { hex: "#22c55e", fondo: "#072615" },
@@ -206,13 +328,13 @@
 
     function actualizarBotonNotif() {
       if (!("Notification" in window)) {
-        btnActivarNotif.textContent = "Notificaciones no soportadas acá";
+        btnActivarNotif.textContent = "Notificaciones no soportadas";
         return;
       }
       if (Notification.permission === "granted") {
-        btnActivarNotif.textContent = "Notificaciones en PC activadas ✓";
+        btnActivarNotif.textContent = "Notificaciones en PC ✓";
       } else if (Notification.permission === "denied") {
-        btnActivarNotif.textContent = "Permiso bloqueado en el navegador";
+        btnActivarNotif.textContent = "Permiso bloqueado";
       } else {
         btnActivarNotif.textContent = "Activar notificaciones en PC";
       }
@@ -231,6 +353,8 @@
         ? `Preguntaron a las ${horaPregunta}. Tocá un botón para responder.`
         : "Tocá un botón para responder.";
       avisoPregunta.classList.add("visible");
+      reproducirTonoAviso();
+      registrarHistorial("Preguntaron: ¿Estás ocupado?");
 
       if ("Notification" in window && Notification.permission === "granted") {
         const notif = new Notification("Semáforo de Taller", {
@@ -288,21 +412,61 @@
         await setDoc(refDoc, payload, { merge: true });
       }
 
-      document.querySelectorAll(".btn-estado").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          guardar(btn.dataset.estado, notaActual, true).catch((err) => {
+      btnCerrarPregunta.addEventListener("click", () => {
+        guardar(estadoActual, notaActual, true)
+          .then(() => registrarHistorial("Pregunta cerrada sin cambiar estado"))
+          .catch((err) => {
             badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
             console.error(err);
           });
+      });
+
+      document.querySelectorAll(".btn-estado").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nuevoEstado = btn.dataset.estado;
+          guardar(nuevoEstado, notaActual, true)
+            .then(() => registrarHistorial(`Estado: ${nuevoEstado}`))
+            .catch((err) => {
+              badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+              console.error(err);
+            });
         });
       });
 
-      document.querySelectorAll(".btn-rapida").forEach((btn) => {
+      document.querySelectorAll(".btn-rapida[data-nota]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          guardar(estadoActual, btn.dataset.nota, false).catch((err) => {
-            badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
-            console.error(err);
-          });
+          const nuevaNota = btn.dataset.nota;
+          guardar(estadoActual, nuevaNota, false)
+            .then(() => registrarHistorial(nuevaNota ? `Comanda: ${nuevaNota}` : "Comanda limpiada"))
+            .catch((err) => {
+              badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+              console.error(err);
+            });
+        });
+      });
+
+      document.querySelectorAll(".btn-rapida[data-minutos]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mins = Number(btn.dataset.minutos);
+          if (mins > 0) {
+            finAvisoMs = Date.now() + mins * 60 * 1000;
+            const nuevaNota = `Me libero en ${mins} min`;
+            guardar("MEDIO LIBERADO", nuevaNota, true)
+              .then(() => registrarHistorial(`Temporizador: ${mins} min`))
+              .catch((err) => {
+                badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+                console.error(err);
+              });
+          } else {
+            finAvisoMs = 0;
+            timerTexto.textContent = "";
+            guardar(estadoActual, "", false)
+              .then(() => registrarHistorial("Aviso de tiempo quitado"))
+              .catch((err) => {
+                badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+                console.error(err);
+              });
+          }
         });
       });
 
@@ -311,6 +475,7 @@
         guardar(estadoActual, texto, false)
           .then(() => {
             inputNota.value = "";
+            registrarHistorial(texto ? `Comanda: ${texto}` : "Comanda limpiada");
           })
           .catch((err) => {
             badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
