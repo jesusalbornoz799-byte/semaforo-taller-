@@ -68,6 +68,10 @@
       color: #cbd5e1;
       min-height: 18px;
     }
+    .estado-pantalla {
+      font-size: 12px;
+      color: #94a3b8;
+    }
   </style>
 </head>
 <body>
@@ -82,6 +86,7 @@
       ¿Estás ocupado?
     </button>
     <div id="textoPregunta" class="estado-pregunta"></div>
+    <div id="estadoPantalla" class="estado-pantalla">Pantalla: modo automático</div>
   </main>
 
   <script type="module">
@@ -106,9 +111,38 @@
     const horaTexto = document.getElementById("horaTexto");
     const btnPreguntarOcupado = document.getElementById("btnPreguntarOcupado");
     const textoPregunta = document.getElementById("textoPregunta");
+    const estadoPantalla = document.getElementById("estadoPantalla");
 
     let estadoActual = "OCUPADO";
     let notaActual = "";
+    let wakeLock = null;
+
+    async function solicitarPantallaActiva() {
+      if (!("wakeLock" in navigator) || document.visibilityState !== "visible") {
+        return;
+      }
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+        estadoPantalla.textContent = "Pantalla activa mientras la pestaña esté visible ✓";
+        wakeLock.addEventListener("release", () => {
+          wakeLock = null;
+          if (document.visibilityState === "visible") {
+            estadoPantalla.textContent = "Pantalla: modo automático";
+          }
+        });
+      } catch (err) {
+        estadoPantalla.textContent = "Pantalla: no disponible en este navegador";
+        console.warn("WakeLock no disponible:", err);
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        solicitarPantallaActiva();
+      }
+    });
+
+    solicitarPantallaActiva();
 
     const colores = {
       "LIBRE": { hex: "#22c55e", fondo: "#072615" },
@@ -144,6 +178,7 @@
       const refDoc = doc(db, "semaforo", "actual");
 
       btnPreguntarOcupado.addEventListener("click", async () => {
+        solicitarPantallaActiva();
         const horaPregunta = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         badge.textContent = "● Enviando pregunta...";
         try {
