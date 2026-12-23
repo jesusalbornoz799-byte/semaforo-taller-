@@ -10,6 +10,7 @@
       --panel: #111827;
       --borde: #334155;
       --texto: #f8fafc;
+      --rojo: #ef4444;
     }
     * { box-sizing: border-box; font-family: system-ui, sans-serif; }
     body {
@@ -52,16 +53,21 @@
     .estado-titulo { font-size: 32px; font-weight: 800; letter-spacing: 0.5px; }
     .nota-texto { font-size: 20px; color: #f1f5f9; min-height: 28px; word-break: break-word; }
     .hora { font-size: 13px; color: #94a3b8; }
-    .cartel-pregunta {
-      padding: 14px;
-      border-radius: 16px;
-      border: 1px solid var(--borde);
-      background: #0f172a;
-      display: grid;
-      gap: 6px;
+    .btn-preguntar {
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 16px;
+      font-weight: 800;
+      background: var(--rojo);
+      color: #090d16;
+      cursor: pointer;
     }
-    .pregunta-texto { font-size: 19px; font-weight: 700; color: #f8fafc; }
-    .sub-pregunta { font-size: 13px; color: #94a3b8; }
+    .estado-pregunta {
+      font-size: 13px;
+      color: #cbd5e1;
+      min-height: 18px;
+    }
   </style>
 </head>
 <body>
@@ -72,15 +78,15 @@
     <div id="notaTexto" class="nota-texto">Sin comanda</div>
     <div id="horaTexto" class="hora">--:--</div>
 
-    <section class="cartel-pregunta" aria-live="polite">
-      <div class="pregunta-texto">¿Estás disponible ahora?</div>
-      <div class="sub-pregunta">Respuesta gestionada desde la computadora</div>
-    </section>
+    <button id="btnPreguntarOcupado" class="btn-preguntar" type="button">
+      ¿Estás ocupado?
+    </button>
+    <div id="textoPregunta" class="estado-pregunta"></div>
   </main>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAHB8sEraiPVRQr8YiN-95UPSuchzaJ5hs",
@@ -98,6 +104,11 @@
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
     const horaTexto = document.getElementById("horaTexto");
+    const btnPreguntarOcupado = document.getElementById("btnPreguntarOcupado");
+    const textoPregunta = document.getElementById("textoPregunta");
+
+    let estadoActual = "OCUPADO";
+    let notaActual = "";
 
     const colores = {
       "LIBRE": { hex: "#22c55e", fondo: "#072615" },
@@ -106,16 +117,22 @@
     };
 
     function pintarUI(data) {
-      const estado = data.estado || "OCUPADO";
-      const nota = typeof data.nota === "string" ? data.nota : "";
-      const tema = colores[estado] || { hex: "#475569", fondo: "#0b1120" };
+      estadoActual = data.estado || "OCUPADO";
+      notaActual = typeof data.nota === "string" ? data.nota : "";
+      const tema = colores[estadoActual] || { hex: "#475569", fondo: "#0b1120" };
 
-      estadoTexto.textContent = estado;
-      notaTexto.textContent = nota.trim() ? nota : "Sin comanda";
+      estadoTexto.textContent = estadoActual;
+      notaTexto.textContent = notaActual.trim() ? notaActual : "Sin comanda";
       luz.style.background = tema.hex;
       luz.style.boxShadow = `0 0 32px ${tema.hex}`;
       document.body.style.background = tema.fondo;
       horaTexto.textContent = data.hora ? `Actualizado: ${data.hora}` : "--:--";
+
+      if (data.preguntaOcupado) {
+        textoPregunta.textContent = `Pregunta enviada (${data.horaPregunta || "ahora"}) — esperando respuesta en PC`;
+      } else {
+        textoPregunta.textContent = "";
+      }
     }
 
     if (Object.values(firebaseConfig).some((v) => !v || String(v).startsWith("TU_"))) {
@@ -126,6 +143,22 @@
       const db = getFirestore(app);
       const refDoc = doc(db, "semaforo", "actual");
 
+      btnPreguntarOcupado.addEventListener("click", async () => {
+        const horaPregunta = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        badge.textContent = "● Enviando pregunta...";
+        try {
+          await setDoc(refDoc, {
+            estado: estadoActual,
+            nota: notaActual,
+            preguntaOcupado: true,
+            horaPregunta
+          }, { merge: true });
+        } catch (err) {
+          badge.textContent = `● Error al enviar: ${err.code || "revisar"}`;
+          console.error(err);
+        }
+      });
+
       onSnapshot(
         refDoc,
         (snap) => {
@@ -133,7 +166,7 @@
           if (snap.exists()) {
             pintarUI(snap.data());
           } else {
-            pintarUI({ estado: "OCUPADO", nota: "", hora: "" });
+            pintarUI({ estado: "OCUPADO", nota: "", hora: "", preguntaOcupado: false });
           }
         },
         (err) => {
