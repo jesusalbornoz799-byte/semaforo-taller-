@@ -10,6 +10,9 @@
       --panel: #111827;
       --borde: #334155;
       --texto: #f8fafc;
+      --verde: #22c55e;
+      --amarillo: #f59e0b;
+      --rojo: #ef4444;
     }
     * { box-sizing: border-box; font-family: system-ui, sans-serif; }
     body {
@@ -52,6 +55,46 @@
     .estado-titulo { font-size: 32px; font-weight: 800; letter-spacing: 0.5px; }
     .nota-texto { font-size: 20px; color: #f1f5f9; min-height: 28px; word-break: break-word; }
     .hora { font-size: 13px; color: #94a3b8; }
+    .btn-pregunta {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .caja-pregunta {
+      display: none;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--borde);
+      background: #0f172a;
+    }
+    .caja-pregunta.activa { display: grid; }
+    .titulo-pregunta { font-size: 18px; font-weight: 700; }
+    .btn-resp {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #090d16;
+      cursor: pointer;
+    }
+    .verde { background: var(--verde); }
+    .amarillo { background: var(--amarillo); }
+    .rojo { background: var(--rojo); }
+    .btn-cerrar {
+      background: transparent;
+      color: #94a3b8;
+      border: 0;
+      font-size: 13px;
+      cursor: pointer;
+      padding-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -61,11 +104,23 @@
     <div id="estadoTexto" class="estado-titulo">CARGANDO</div>
     <div id="notaTexto" class="nota-texto">Sin comanda</div>
     <div id="horaTexto" class="hora">--:--</div>
+
+    <button id="btnAbrirPregunta" class="btn-pregunta" type="button">
+      ¿Estás disponible? Responder desde acá
+    </button>
+
+    <section id="cajaPregunta" class="caja-pregunta" aria-live="polite">
+      <div class="titulo-pregunta">¿Estás disponible ahora?</div>
+      <button class="btn-resp verde" data-estado="LIBRE" type="button">Sí, disponible (Libre)</button>
+      <button class="btn-resp amarillo" data-estado="MEDIO LIBERADO" type="button">Medio liberado</button>
+      <button class="btn-resp rojo" data-estado="OCUPADO" type="button">No disponible (Ocupado)</button>
+      <button id="btnCerrarPregunta" class="btn-cerrar" type="button">Ocultar pregunta</button>
+    </section>
   </main>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAHB8sEraiPVRQr8YiN-95UPSuchzaJ5hs",
@@ -83,6 +138,11 @@
     const estadoTexto = document.getElementById("estadoTexto");
     const notaTexto = document.getElementById("notaTexto");
     const horaTexto = document.getElementById("horaTexto");
+    const btnAbrirPregunta = document.getElementById("btnAbrirPregunta");
+    const cajaPregunta = document.getElementById("cajaPregunta");
+    const btnCerrarPregunta = document.getElementById("btnCerrarPregunta");
+
+    let notaActual = "";
 
     const colores = {
       "LIBRE": { hex: "#22c55e", fondo: "#072615" },
@@ -92,16 +152,26 @@
 
     function pintarUI(data) {
       const estado = data.estado || "OCUPADO";
-      const nota = typeof data.nota === "string" ? data.nota : "";
+      notaActual = typeof data.nota === "string" ? data.nota : "";
       const tema = colores[estado] || { hex: "#475569", fondo: "#0b1120" };
 
       estadoTexto.textContent = estado;
-      notaTexto.textContent = nota.trim() ? nota : "Sin comanda";
+      notaTexto.textContent = notaActual.trim() ? notaActual : "Sin comanda";
       luz.style.background = tema.hex;
       luz.style.boxShadow = `0 0 32px ${tema.hex}`;
       document.body.style.background = tema.fondo;
       horaTexto.textContent = data.hora ? `Actualizado: ${data.hora}` : "--:--";
     }
+
+    btnAbrirPregunta.addEventListener("click", () => {
+      cajaPregunta.classList.add("activa");
+      btnAbrirPregunta.style.display = "none";
+    });
+
+    btnCerrarPregunta.addEventListener("click", () => {
+      cajaPregunta.classList.remove("activa");
+      btnAbrirPregunta.style.display = "block";
+    });
 
     if (Object.values(firebaseConfig).some((v) => !v || String(v).startsWith("TU_"))) {
       badge.textContent = "● Revisar claves Firebase";
@@ -110,6 +180,25 @@
       const app = initializeApp(firebaseConfig);
       const db = getFirestore(app);
       const refDoc = doc(db, "semaforo", "actual");
+
+      document.querySelectorAll(".btn-resp").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const hora = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          badge.textContent = "● Guardando...";
+          try {
+            await setDoc(refDoc, {
+              estado: btn.dataset.estado,
+              nota: notaActual,
+              hora
+            }, { merge: true });
+            cajaPregunta.classList.remove("activa");
+            btnAbrirPregunta.style.display = "block";
+          } catch (err) {
+            badge.textContent = `● Error al guardar: ${err.code || "revisar"}`;
+            console.error(err);
+          }
+        });
+      });
 
       onSnapshot(
         refDoc,
